@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HVAC OS — AMC Quotation Calculator</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0;padding:16px}.wrap{max-width:760px;margin:auto}
+header{background:#102a43;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}
+h1{font-size:24px;margin:0 0 6px}header p{margin:0;color:#d9e7f3}
+.card{background:#fff;border:1px solid #dce4ed;border-radius:14px;padding:16px;margin:12px 0}
+h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px;background:#fff}
+.field{margin-bottom:12px}.full{grid-column:1/-1}
+button{border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:#1261a0;color:#fff}.secondary{background:#e8eef5;color:#172033}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.result{background:#f1f6fb;padding:13px;border-radius:10px}
+.result small{display:block;color:#526477;margin-bottom:5px}.result strong{font-size:20px}
+.total{background:#e6f3ff}.note{font-size:12px;color:#526477;line-height:1.5}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.results{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body><main class="wrap">
+<header><h1>HVAC OS</h1><p>AMC Quotation Calculator · First working module</p></header>
+<section class="card"><h2>Customer & AMC Details</h2><div class="grid">
+<div class="field"><label>Customer / Company</label><input id="customer" placeholder="Company name"></div>
+<div class="field"><label>Site / Location</label><input id="site" placeholder="Site location"></div>
+<div class="field"><label>AMC Duration (months)</label><input id="months" type="number" min="1" value="12"></div>
+<div class="field"><label>Quotation Validity (days)</label><input id="validity" type="number" min="1" value="15"></div>
+</div></section>
+<section class="card"><h2>AMC Price</h2><div class="grid">
+<div class="field"><label>Total Capacity (HP)</label><input id="hp" type="number" min="0" step="0.1" value="100"></div>
+<div class="field"><label>Rate per HP (₹)</label><input id="rate" type="number" min="0" step="0.01" value="4000"></div>
+<div class="field"><label>GST Mode</label><select id="mode"><option value="extra">GST Extra</option><option value="inclusive">GST Inclusive</option></select></div>
+<div class="field"><label>GST Rate</label><select id="gst"><option value="18">18%</option><option value="12">12%</option><option value="5">5%</option><option value="0">0%</option></select></div>
+</div></section>
+<section class="card"><h2>Estimated Costs (₹)</h2><div class="grid">
+<div class="field"><label>Technician / Labour</label><input id="labour" type="number" min="0" value="0"></div>
+<div class="field"><label>Parts / Consumables</label><input id="parts" type="number" min="0" value="0"></div>
+<div class="field"><label>Travel</label><input id="travel" type="number" min="0" value="0"></div>
+<div class="field"><label>Other Costs</label><input id="other" type="number" min="0" value="0"></div>
+</div></section>
+<section class="card"><h2>Quotation Summary</h2><div class="results">
+<div class="result"><small>Base AMC Amount</small><strong id="base">₹0</strong></div>
+<div class="result"><small>GST Amount</small><strong id="tax">₹0</strong></div>
+<div class="result total"><small>Customer Total</small><strong id="total">₹0</strong></div>
+<div class="result"><small>Estimated Total Costs</small><strong id="cost">₹0</strong></div>
+<div class="result"><small>Estimated Profit</small><strong id="profit">₹0</strong></div>
+<div class="result"><small>Profit Margin</small><strong id="margin">0%</strong></div>
+</div><div class="actions">
+<button class="primary" onclick="window.print()">Print / Save PDF</button>
+<button class="secondary" onclick="copySummary()">Copy Summary</button>
+<button class="secondary" onclick="resetForm()">Reset</button>
+</div><p class="note">Planning estimate only. Confirm the applicable GST rate and tax treatment with your accountant. Profit is calculated on base AMC amount less entered costs, before income tax. Costs are assumed to be entered net of recoverable input GST.</p>
+</section>
+</main>
+<script>
+const ids=['hp','rate','gst','mode','labour','parts','travel','other'];
+const val=id=>Math.max(0,Number(document.getElementById(id).value)||0);
+const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+function calculate(){
+ const gross=val('hp')*val('rate'), r=val('gst')/100;
+ let base,tax,total;
+ if(document.getElementById('mode').value==='inclusive'){total=gross;base=r?gross/(1+r):gross;tax=total-base}
+ else{base=gross;tax=base*r;total=base+tax}
+ const cost=val('labour')+val('parts')+val('travel')+val('other');
+ const profit=base-cost, margin=base?profit/base*100:0;
+ [['base',base],['tax',tax],['total',total],['cost',cost],['profit',profit]].forEach(([id,n])=>document.getElementById(id).textContent=money(n));
+ document.getElementById('margin').textContent=margin.toFixed(1)+'%';
+}
+ids.forEach(id=>document.getElementById(id).addEventListener('input',calculate));
+document.getElementById('mode').addEventListener('change',calculate);
+function copySummary(){
+ const t=`HVAC OS — AMC QUOTATION\nCustomer: ${document.getElementById('customer').value}\nSite: ${document.getElementById('site').value}\nCapacity: ${val('hp')} HP\nRate: ${money(val('rate'))}/HP\nGST mode: ${document.getElementById('mode').value==='extra'?'GST Extra':'GST Inclusive'} (${val('gst')}%)\nBase: ${document.getElementById('base').textContent}\nGST: ${document.getElementById('tax').textContent}\nCustomer Total: ${document.getElementById('total').textContent}\nEstimated Costs: ${document.getElementById('cost').textContent}\nEstimated Profit: ${document.getElementById('profit').textContent}`;
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>alert('Summary copied')).catch(()=>alert(t))}else alert(t);
+}
+function resetForm(){document.querySelectorAll('input').forEach(x=>x.value=x.defaultValue);document.getElementById('mode').value='extra';document.getElementById('gst').value='18';calculate()}
+calculate();
+</script></body></html>
